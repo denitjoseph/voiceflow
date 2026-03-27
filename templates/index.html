@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VoiceFlow — Text & Speech</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}"/>
+</head>
+<body>
+
+<div class="app-wrapper">
+
+  <!-- ── Header ── -->
+  <header class="app-header">
+    <div class="logo-row">
+      <div class="logo-icon">🎙️</div>
+      <h1 class="app-title">VoiceFlow</h1>
+    </div>
+    <p class="app-subtitle">Text to Speech &nbsp;·&nbsp; Speech to Text &nbsp;·&nbsp; Powered by Web Speech API</p>
+  </header>
+
+  <!-- ── Tab bar ── -->
+  <div class="tab-bar">
+    <button class="tab-btn active-tts" id="tab-tts" onclick="switchTab('tts')">🔊 Text to Speech</button>
+    <button class="tab-btn" id="tab-stt" onclick="switchTab('stt')">🎤 Speech to Text</button>
+  </div>
+
+  <!-- ── Main grid ── -->
+  <div class="main-grid">
+
+    <!-- ╔══════════════════════════╗ -->
+    <!-- ║   TEXT TO SPEECH CARD   ║ -->
+    <!-- ╚══════════════════════════╝ -->
+    <div class="card tts-card" id="tts-section">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-icon blue">🔊</div>
+          <span class="card-title">Text to Speech</span>
+        </div>
+        <span class="card-badge badge-blue">WEB API</span>
+      </div>
+
+      <!-- Text area -->
+      <div class="text-input-wrap">
+        <textarea
+          class="text-input"
+          id="tts-text"
+          placeholder="Type or paste your text here to hear it spoken aloud..."
+          maxlength="5000"
+          oninput="updateCharCount()"
+        >Welcome to VoiceFlow! This is a beautiful text to speech and speech to text application.</textarea>
+        <span class="char-count" id="char-count">88 / 5000</span>
+      </div>
+
+      <!-- Voice selector -->
+      <div class="control-row">
+        <span class="ctrl-label">Voice</span>
+        <select class="ctrl-select" id="voice-select"></select>
+      </div>
+
+      <!-- Speed slider -->
+      <div class="control-row">
+        <span class="ctrl-label">Speed</span>
+        <div class="slider-wrap">
+          <input type="range" class="ctrl-slider blue-slider" id="speed-slider"
+                 min="0.5" max="2" step="0.1" value="1"
+                 oninput="document.getElementById('speed-val').textContent = parseFloat(this.value).toFixed(1)+'x'"/>
+        </div>
+        <span class="slider-val" id="speed-val">1.0x</span>
+      </div>
+
+      <!-- Pitch slider -->
+      <div class="control-row">
+        <span class="ctrl-label">Pitch</span>
+        <div class="slider-wrap">
+          <input type="range" class="ctrl-slider purple-slider" id="pitch-slider"
+                 min="0.5" max="2" step="0.1" value="1"
+                 oninput="document.getElementById('pitch-val').textContent = parseFloat(this.value).toFixed(1)"/>
+        </div>
+        <span class="slider-val" id="pitch-val">1.0</span>
+      </div>
+
+      <!-- Wave visualizer -->
+      <div class="wave-visualizer" id="wave-vis"></div>
+
+      <!-- Speak button -->
+      <button class="btn-speak blue-btn" id="speak-btn" onclick="toggleSpeak()">
+        <span id="speak-icon">▶</span>
+        <span id="speak-label">Speak Now</span>
+      </button>
+    </div>
+
+    <!-- ╔══════════════════════════╗ -->
+    <!-- ║  SPEECH TO TEXT CARD    ║ -->
+    <!-- ╚══════════════════════════╝ -->
+    <div class="card stt-card" id="stt-section">
+      <div class="card-header">
+        <div class="card-title-group">
+          <div class="card-icon pink">🎤</div>
+          <span class="card-title">Speech to Text</span>
+        </div>
+        <span class="card-badge badge-pink">LIVE</span>
+      </div>
+
+      <!-- Language selector -->
+      <div class="stt-lang-row">
+        <span class="ctrl-label">Lang</span>
+        <select class="ctrl-select" id="stt-lang">
+          <option value="en-US" selected>English (US)</option>
+        </select>
+      </div>
+
+      <!-- Transcript box -->
+      <div class="transcript-box" id="transcript-box">
+        <span class="transcript-placeholder" id="transcript-placeholder">
+          Click the mic button and start speaking — your words will appear here in real time...
+        </span>
+        <span id="transcript-text"></span>
+        <span id="interim-text" style="color: #8892b0; font-style: italic;"></span>
+      </div>
+
+      <!-- Mic button -->
+      <div class="mic-center">
+        <div class="mic-btn-wrap" id="mic-btn-wrap">
+          <div class="pulse-ring r1"></div>
+          <div class="pulse-ring r2"></div>
+          <button class="mic-btn" id="mic-btn" onclick="toggleListening()">🎤</button>
+        </div>
+        <span class="mic-status" id="mic-status">Tap to start listening</span>
+      </div>
+
+      <!-- Action buttons -->
+      <div class="stt-controls">
+        <button class="btn-secondary" onclick="copyTranscript()">
+          📋 Copy Text
+        </button>
+        <button class="btn-secondary danger" onclick="clearTranscript()">
+          🗑️ Clear
+        </button>
+      </div>
+
+      <!-- Send to TTS -->
+      <button class="btn-speak" id="send-to-tts-btn"
+              style="margin-top: 10px; background: rgba(233,30,140,0.15); border: 1px solid rgba(233,30,140,0.3); color: #f06292;"
+              onclick="sendTranscriptToTTS()">
+        ↗ Send to Text-to-Speech
+      </button>
+    </div>
+
+  </div><!-- end main-grid -->
+
+  <!-- ── Status bar ── -->
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span class="status-text" id="status-text">Web Speech API ready &nbsp;·&nbsp; No data leaves your browser</span>
+  </div>
+
+</div><!-- end app-wrapper -->
+
+<!-- Toast notification -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ─────────────────────────────────────────
+   WAVE VISUALIZER (TTS)
+───────────────────────────────────────── */
+const waveVis = document.getElementById('wave-vis');
+const waveBars = [];
+const BAR_COUNT = 28;
+
+for (let i = 0; i < BAR_COUNT; i++) {
+  const bar = document.createElement('div');
+  bar.className = 'wave-bar';
+  bar.style.height = '6px';
+  waveVis.appendChild(bar);
+  waveBars.push(bar);
+}
+
+let waveAnimId = null;
+let waveMode = 'idle';
+
+function animateWaves() {
+  const t = Date.now() / 1000;
+  waveBars.forEach((bar, i) => {
+    let h;
+    if (waveMode === 'speaking') {
+      h = 4 + Math.abs(Math.sin(t * 5 + i * 0.45)) * 24;
+    } else if (waveMode === 'idle') {
+      h = 4 + Math.abs(Math.sin(t * 1.2 + i * 0.4)) * 6;
+    } else {
+      h = 4;
+    }
+    bar.style.height = Math.round(h) + 'px';
+  });
+  waveAnimId = requestAnimationFrame(animateWaves);
+}
+
+animateWaves();
+
+/* ─────────────────────────────────────────
+   TAB SWITCHING
+───────────────────────────────────────── */
+function switchTab(tab) {
+  const ttsBtn = document.getElementById('tab-tts');
+  const sttBtn = document.getElementById('tab-stt');
+  ttsBtn.className = 'tab-btn' + (tab === 'tts' ? ' active-tts' : '');
+  sttBtn.className = 'tab-btn' + (tab === 'stt' ? ' active-stt' : '');
+}
+
+/* ─────────────────────────────────────────
+   CHAR COUNT
+───────────────────────────────────────── */
+function updateCharCount() {
+  const text = document.getElementById('tts-text').value;
+  document.getElementById('char-count').textContent = text.length + ' / 5000';
+}
+updateCharCount();
+
+/* ─────────────────────────────────────────
+   TEXT TO SPEECH (Web Speech API)
+───────────────────────────────────────── */
+let synth = window.speechSynthesis;
+let voiceList = [];
+let currentUtterance = null;
+let isSpeaking = false;
+
+function loadVoices() {
+  voiceList = synth.getVoices();
+  const sel = document.getElementById('voice-select');
+  sel.innerHTML = '';
+
+  if (voiceList.length === 0) {
+    const opt = document.createElement('option');
+    opt.textContent = 'Default Voice';
+    sel.appendChild(opt);
+    return;
+  }
+
+  voiceList.forEach((voice, i) => {
+    const opt = document.createElement('option');
+    opt.value = i;
+    opt.textContent = voice.name + ' (' + voice.lang + ')';
+    if (voice.lang.startsWith('en')) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+
+if (synth) {
+  loadVoices();
+  if (synth.onvoiceschanged !== undefined) {
+    synth.onvoiceschanged = loadVoices;
+  }
+  setTimeout(loadVoices, 500);
+}
+
+function toggleSpeak() {
+  if (isSpeaking) {
+    stopSpeaking();
+  } else {
+    startSpeaking();
+  }
+}
+
+function startSpeaking() {
+  const text = document.getElementById('tts-text').value.trim();
+  if (!text) { showToast('⚠️ Please enter some text first'); return; }
+  if (!synth) { showToast('❌ Speech synthesis not supported in this browser'); return; }
+
+  synth.cancel();
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  const voiceIdx = parseInt(document.getElementById('voice-select').value);
+  if (!isNaN(voiceIdx) && voiceList[voiceIdx]) {
+    utterance.voice = voiceList[voiceIdx];
+  }
+  utterance.rate  = parseFloat(document.getElementById('speed-slider').value);
+  utterance.pitch = parseFloat(document.getElementById('pitch-slider').value);
+  utterance.lang  = voiceList[voiceIdx]?.lang || 'en-US';
+
+  utterance.onstart = () => {
+    isSpeaking = true;
+    waveMode = 'speaking';
+    document.getElementById('speak-btn').classList.add('speaking');
+    document.getElementById('speak-icon').textContent = '■';
+    document.getElementById('speak-label').textContent = 'Stop Speaking';
+    setStatus('Speaking... click Stop to cancel');
+  };
+
+  utterance.onend = () => {
+    isSpeaking = false;
+    waveMode = 'idle';
+    document.getElementById('speak-btn').classList.remove('speaking');
+    document.getElementById('speak-icon').textContent = '▶';
+    document.getElementById('speak-label').textContent = 'Speak Now';
+    setStatus('Web Speech API ready · No data leaves your browser');
+  };
+
+  utterance.onerror = (e) => {
+    isSpeaking = false;
+    waveMode = 'idle';
+    document.getElementById('speak-btn').classList.remove('speaking');
+    document.getElementById('speak-icon').textContent = '▶';
+    document.getElementById('speak-label').textContent = 'Speak Now';
+    if (e.error !== 'interrupted') showToast('❌ Error: ' + e.error);
+  };
+
+  currentUtterance = utterance;
+  synth.speak(utterance);
+}
+
+function stopSpeaking() {
+  synth.cancel();
+  isSpeaking = false;
+  waveMode = 'idle';
+  document.getElementById('speak-btn').classList.remove('speaking');
+  document.getElementById('speak-icon').textContent = '▶';
+  document.getElementById('speak-label').textContent = 'Speak Now';
+  setStatus('Stopped.');
+}
+
+/* ─────────────────────────────────────────
+   SPEECH TO TEXT (Backend: /api/stt)
+   Uses MediaRecorder → sends audio to Flask
+   → SpeechRecognition (Google) returns text
+───────────────────────────────────────── */
+let isListening   = false;
+let fullTranscript = '';
+let mediaRecorder  = null;
+let audioChunks    = [];
+let mediaStream    = null;
+
+function toggleListening() {
+  if (isListening) {
+    stopListening();
+  } else {
+    startListening();
+  }
+}
+
+async function startListening() {
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    showToast('❌ Microphone access denied. Please allow mic permissions.');
+    return;
+  }
+
+  audioChunks = [];
+  mediaRecorder = new MediaRecorder(mediaStream);
+
+  mediaRecorder.ondataavailable = (e) => {
+    if (e.data.size > 0) audioChunks.push(e.data);
+  };
+
+  mediaRecorder.onstop = async () => {
+    // Stop all mic tracks
+    mediaStream.getTracks().forEach(t => t.stop());
+
+    const lang = document.getElementById('stt-lang').value;
+    const mimeType = mediaRecorder.mimeType || 'audio/webm';
+    const ext = mimeType.includes('ogg') ? '.ogg' : '.webm';
+    const blob = new Blob(audioChunks, { type: mimeType });
+
+    // Show "processing" state
+    document.getElementById('interim-text').textContent = '⏳ Processing...';
+    document.getElementById('transcript-placeholder').style.display = 'none';
+    setStatus('Sending audio to server for transcription...');
+
+    try {
+      const formData = new FormData();
+      formData.append('audio', blob, 'recording' + ext);
+      formData.append('lang', lang);
+
+      const res = await fetch('/api/stt', { method: 'POST', body: formData });
+      const data = await res.json();
+
+      if (res.ok && data.text) {
+        fullTranscript += data.text + ' ';
+        document.getElementById('transcript-text').textContent = fullTranscript;
+        document.getElementById('interim-text').textContent = '';
+        setStatus('✅ Transcription complete — tap mic to record again');
+      } else {
+        const msg = data.error || 'Unknown error';
+        document.getElementById('interim-text').textContent = '';
+        showToast('❌ ' + msg);
+        setStatus('Backend STT ready');
+      }
+    } catch (fetchErr) {
+      document.getElementById('interim-text').textContent = '';
+      showToast('❌ Could not reach /api/stt — is Flask running?');
+      setStatus('Backend STT ready');
+    }
+  };
+
+  mediaRecorder.start();
+  isListening = true;
+
+  document.getElementById('mic-btn').classList.add('listening');
+  document.getElementById('mic-btn-wrap').classList.add('listening');
+  document.getElementById('mic-btn').textContent = '⏹';
+  document.getElementById('mic-status').textContent = 'Recording... tap to stop & transcribe';
+  document.getElementById('mic-status').classList.add('active');
+  document.getElementById('transcript-box').classList.add('listening');
+  setStatus('🎙️ Recording — speak now...');
+}
+
+function stopListening() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();   // triggers onstop → sends to /api/stt
+  }
+  isListening = false;
+
+  document.getElementById('mic-btn').classList.remove('listening');
+  document.getElementById('mic-btn-wrap').classList.remove('listening');
+  document.getElementById('mic-btn').textContent = '🎤';
+  document.getElementById('mic-status').textContent = 'Tap to start listening';
+  document.getElementById('mic-status').classList.remove('active');
+  document.getElementById('transcript-box').classList.remove('listening');
+}
+
+function clearTranscript() {
+  fullTranscript = '';
+  document.getElementById('transcript-text').textContent = '';
+  document.getElementById('interim-text').textContent = '';
+  document.getElementById('transcript-placeholder').style.display = '';
+  showToast('🗑️ Transcript cleared');
+}
+
+function copyTranscript() {
+  const text = fullTranscript.trim();
+  if (!text) { showToast('⚠️ Nothing to copy yet'); return; }
+  navigator.clipboard.writeText(text).then(() => {
+    showToast('📋 Copied to clipboard!');
+  }).catch(() => {
+    const el = document.createElement('textarea');
+    el.value = text;
+    document.body.appendChild(el);
+    el.select();
+    document.execCommand('copy');
+    document.body.removeChild(el);
+    showToast('📋 Copied!');
+  });
+}
+
+function sendTranscriptToTTS() {
+  const text = fullTranscript.trim();
+  if (!text) { showToast('⚠️ No transcript yet — speak something first'); return; }
+  document.getElementById('tts-text').value = text;
+  updateCharCount();
+  switchTab('tts');
+  showToast('✅ Transcript sent to Text-to-Speech!');
+  setTimeout(() => {
+    document.getElementById('tts-text').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }, 200);
+}
+
+/* ─────────────────────────────────────────
+   UTILS
+───────────────────────────────────────── */
+function setStatus(msg) {
+  document.getElementById('status-text').textContent = msg;
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toast.classList.remove('show'), 3000);
+}
+
+/* ─────────────────────────────────────────
+   CHECK BROWSER SUPPORT
+───────────────────────────────────────── */
+window.addEventListener('load', () => {
+  if (!window.speechSynthesis) {
+    showToast('⚠️ Text-to-Speech not supported in this browser');
+  }
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    document.getElementById('mic-btn').disabled = true;
+    document.getElementById('mic-status').textContent = 'Not supported in this browser';
+    showToast('⚠️ Audio recording not supported. Please use Chrome or Edge.');
+  } else {
+    setStatus('Backend STT ready — tap mic to start recording');
+  }
+});
+</script>
+</body>
+</html>
